@@ -16,7 +16,6 @@ renamed AS (
         price_eur_mwh,
 
         -- Local wall-clock time (all four zones use Central European Time)
-        timestamp_utc AT TIME ZONE 'Europe/Berlin'                       AS timestamp_local,
         (timestamp_utc AT TIME ZONE 'Europe/Berlin')::date               AS date_local,
         EXTRACT(HOUR FROM timestamp_utc AT TIME ZONE 'Europe/Berlin')::int AS hour_local
 
