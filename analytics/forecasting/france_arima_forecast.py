@@ -1,20 +1,9 @@
 import pandas as pd
-import sqlalchemy as sa
 from statsmodels.tsa.arima.model import ARIMA
-from dotenv import load_dotenv
-import os
+from analytics.db import get_engine
 
-load_dotenv()  # loads .env file
+engine = get_engine()
 
-user = os.getenv("POSTGRES_USER")
-password = os.getenv("POSTGRES_PASSWORD")
-db = os.getenv("POSTGRES_DB")
-host = os.getenv("POSTGRES_HOST")
-port = os.getenv("POSTGRES_PORT")
-
-engine = sa.create_engine(
-    f"postgresql://{user}:{password}@{host}:{port}/{db}"
-)
 
 query = """
     SELECT

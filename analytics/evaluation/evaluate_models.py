@@ -1,25 +1,15 @@
-import os
 import numpy as np
 import pandas as pd
-import sqlalchemy as sa
-from dotenv import load_dotenv
 from prophet import Prophet
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
+from analytics.db import get_engine
 
-load_dotenv()
+
 
 HORIZON = 30  # days held back for testing
 COUNTRIES = {"germany": "avg_germany", "france": "avg_france", "spain": "avg_spain"}
 
-
-def get_engine():
-    user = os.getenv("POSTGRES_USER")
-    password = os.getenv("POSTGRES_PASSWORD")
-    db = os.getenv("POSTGRES_DB")
-    host = os.getenv("POSTGRES_HOST")
-    port = os.getenv("POSTGRES_PORT")
-    return sa.create_engine(f"postgresql://{user}:{password}@{host}:{port}/{db}")
 
 
 # ---------- Models: each takes the training series, returns `h` predictions ----------

@@ -1,20 +1,7 @@
 import pandas as pd
-import sqlalchemy as sa
-import os
-from dotenv import load_dotenv
+from analytics.db import get_engine
 
-load_dotenv()  # loads .env file
-
-user = os.getenv("POSTGRES_USER")
-password = os.getenv("POSTGRES_PASSWORD")
-db = os.getenv("POSTGRES_DB")
-host = os.getenv("POSTGRES_HOST")
-port = os.getenv("POSTGRES_PORT")
-
-engine = sa.create_engine(
-    f"postgresql://{user}:{password}@{host}:{port}/{db}"
-)
-
+engine = get_engine()
 
 def load_csv(csv_path, table_name, country):
     df = pd.read_csv(csv_path)
