@@ -51,7 +51,6 @@ def calc_metrics(actual, pred):
     return {
         "mae": np.mean(np.abs(error)),
         "rmse": np.sqrt(np.mean(error ** 2)),
-        "mape": np.mean(np.abs(error / actual)) * 100,
     }
 
 
