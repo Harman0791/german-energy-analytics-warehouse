@@ -5,7 +5,7 @@ import subprocess
 
 @task
 def ingest_data():
-    subprocess.run(["python","analytics/ingestion/ingest_data.py"], check=True)
+    subprocess.run(["python", "-m", "analytics.ingestion.ingest_data"], check=True)
 
 @task
 def run_dbt():
@@ -14,35 +14,35 @@ def run_dbt():
 
 @task
 def forecast_germany():
-    subprocess.run(["python","analytics/forecasting/german_prophet_forecast.py"],check=True)
+    subprocess.run(["python","-m","analytics.forecasting.german_prophet_forecast"],check=True)
 
 @task
 def forecast_france():
-    subprocess.run(["python","analytics/forecasting/france_arima_forecast.py"],check=True)
+    subprocess.run(["python","-m","analytics.forecasting.france_arima_forecast"],check=True)
 
 @task
 def forecast_spain():
-    subprocess.run(["python","analytics/forecasting/spain_holt_winter_forecasts.py"],check=True)
+    subprocess.run(["python","-m","analytics.forecasting.spain_holt_winter_forecasts"],check=True)
 
 @task
 def seasonality():
-    subprocess.run(["python", "analytics/seasonality/seasonality_all_countries.py"], check=True)
+    subprocess.run(["python", "-m","analytics.seasonality.seasonality_all_countries"], check=True)
 
 @task
 def anomalies():
-    subprocess.run(["python", "analytics/anomalies/detect_anomalies.py"], check=True)
+    subprocess.run(["python", "-m","analytics.anomalies.detect_anomalies"], check=True)
 
 @task
 def volatility():
-    subprocess.run(["python", "analytics/volatility/calc_volatility.py"], check=True)
+    subprocess.run(["python", "-m","analytics.volatility.calc_volatility"], check=True)
 
 @task
 def evaluation():
-    subprocess.run(["python", "analytics/evaluation/evaluate_models.py"], check=True)
+    subprocess.run(["python", "-m","analytics.evaluation.evaluate_models"], check=True)
 
 @task
 def load_to_postgres():
-    subprocess.run(["python", "analytics/forecasting/load_forecasts_to_db.py"], check=True)
+    subprocess.run(["python","-m", "analytics.forecasting.load_forecasts_to_db"], check=True)
 
 #----MASTER FLOW---#
 @flow(name="energy_pipeline")

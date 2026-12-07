@@ -3,13 +3,13 @@ import pandas as pd
 import sqlalchemy as sa
 import argparse
 import time
-from dotenv import load_dotenv
 from entsoe import EntsoePandasClient
-from fetch_entsoe import fetch_prices
+from analytics.ingestion.fetch_entsoe import fetch_prices
 from requests.exceptions import HTTPError, ConnectionError, Timeout
+from analytics.db import get_engine
 
 
-load_dotenv()
+
 
 ZONES = ["DE_LU", "FR", "ES", "BE"]
 START = pd.Timestamp("2023-01-01", tz="Europe/Berlin")
@@ -31,16 +31,6 @@ WHERE bidding_zone = :zone
   AND timestamp_utc >= :start
   AND timestamp_utc <  :end;
 """
-
-def get_engine():
-    user = os.getenv("POSTGRES_USER")
-    password = os.getenv("POSTGRES_PASSWORD")
-    db = os.getenv("POSTGRES_DB")
-    host = os.getenv("POSTGRES_HOST")
-    port = os.getenv("POSTGRES_PORT")
-    return sa.create_engine(f"postgresql://{user}:{password}@{host}:{port}/{db}")
-
-
 def load_zone(engine, df, zone, start, end):
     # One transaction: delete the range, then insert it fresh
     with engine.begin() as conn:
