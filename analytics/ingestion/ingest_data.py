@@ -14,6 +14,10 @@ from analytics.db import get_engine
 ZONES = ["DE_LU", "FR", "ES", "BE"]
 START = pd.Timestamp("2023-01-01", tz="Europe/Berlin")
 
+WATERMARK="""
+SELECT MAX(timestamp_utc) FROM raw_dayahead_prices WHERE bidding_zone = :zone;
+"""
+
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS raw_dayahead_prices (
     timestamp_utc  TIMESTAMPTZ NOT NULL,
@@ -36,6 +40,11 @@ def load_zone(engine, df, zone, start, end):
     with engine.begin() as conn:
         conn.execute(sa.text(DELETE_RANGE), {"zone": zone, "start": start, "end": end})
         df.to_sql("raw_dayahead_prices", conn, if_exists="append", index=False)
+
+def get_watermark(engine,zone):
+    """  Return the last loaded hour for a zone, or None if zone has no data yet."""
+    with engine.connect() as conn:
+        return conn.execute(sa.text(WATERMARK), {"zone":zone}).scalar()
 
 def fetch_with_retry(client, zone, start, end, attempts=5):
     """Retry failed API calls, waiting longer after each failure (backoff)."""
@@ -69,10 +78,20 @@ def ingest(full=False):
     )  
 
     end = pd.Timestamp.now(tz="Europe/Berlin").normalize()  # today 00:00 -> data until yesterday
-    start = START if full else end - pd.DateOffset(days=7)
-    print(f"Mode: {'full' if full else 'incremental'}, loading from {start.date()}", flush=True)
+    print(f"Mode: {'full' if full else 'incremental'}", flush=True)
 
     for zone in ZONES:
+        # Where to start: full history, or 7 days before the last loaded hour
+        if full:
+            start = START
+        else:
+            watermark = get_watermark(engine, zone)
+            if watermark is None:
+                start = START
+            else:
+                start = pd.Timestamp(watermark).tz_convert("Europe/Berlin").normalize() - pd.DateOffset(days=7)
+        print(f"{zone}: loading from {start.date()}", flush=True)
+
         chunk_start = start
         while chunk_start < end:
             # Load one month at a time

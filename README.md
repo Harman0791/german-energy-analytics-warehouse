@@ -61,23 +61,25 @@ docker compose up pipeline
 |---|---|---|
 | `raw_dayahead_prices` | timestamp_utc × bidding_zone | Exactly what the API delivered |
 | `stg_dayahead_prices` | timestamp_utc × bidding_zone | Cleaned, typed, local date/hour added |
+| `int_prices_hourly_filled` | timestamp_utc × bidding_zone | Complete hourly grid; source gaps filled from the same hour a week earlier (`is_imputed`) |
 | `fct_dayahead_prices` | timestamp_utc × bidding_zone | Fact table (materialized as table) |
 | `dim_country` | bidding_zone | From a dbt seed |
 | `dim_date` | date | Generated date spine (weekday, weekend flag, ...) |
 | `int_prices_hourly_wide` | timestamp_utc | Pivot feeding the wide-format marts |
 
-**59 dbt tests** run on every pipeline run, including unique keys, not-null checks, a price range check (−500 to 5,000 €/MWh), allowed bidding zones, and relationship tests between the fact and dimension tables. Because the pipeline uses `dbt build`, a failing test stops the run before bad data reaches the forecasts.
+**52 dbt tests** run on every pipeline run, including unique keys, not-null checks, a price range check (−500 to 5,000 €/MWh), allowed bidding zones, and relationship tests between the fact and dimension tables. Because the pipeline uses `dbt build`, a failing test stops the run before bad data reaches the forecasts.
 
 ## Engineering decisions
 
 - **UTC timestamps as keys.** Local time has a missing hour in spring and a repeated hour in autumn (daylight saving time). An earlier CSV version of this project had exactly these duplicates and gaps. Storing UTC removes the problem; local time is only derived for analysis.
 - **15-minute to hourly.** Since 1 October 2025 the EU day-ahead market clears in 15-minute intervals. Ingestion averages them to hourly values (the same method as the official hourly index), so the full history has one consistent resolution.
 - **Idempotent loads.** Each chunk deletes its exact time range and re-inserts it in one transaction. Re-running the pipeline never creates duplicates, and a primary key enforces this in the database too.
-- **Incremental by default.** Daily runs reload only the last 7 days (picking up late corrections). A full reload runs automatically on an empty database, or manually with `--full`.
+- **Incremental with a high-watermark.** Each zone reloads from 7 days before its last loaded hour (picking up late corrections). A missed run or a longer break catches up automatically instead of leaving a gap. A full reload runs automatically on an empty database, or manually with `--full`.
 - **Monthly chunks.** Large requests silently lost one hour per year at internal boundaries of the API client. Monthly chunks fixed it, verified by a NULL-count check before and after.
 - **Retry with backoff.** The ENTSO-E API occasionally returns server errors. Failed requests are retried with increasing waits, and only the error type is logged, so the API token never appears in logs.
 - **Reproducible environment.** Python version, all packages and the Prefect server image are pinned. Containerising the project exposed several hidden local assumptions (an unpinned driver change, a manually loaded seed, tables assumed to exist), which are now fixed.
 - **Validated data.** Loaded prices were cross-checked against independent sources (SMARD / Energy-Charts).
+- **Source gaps are filled visibly, not hidden.** ENTSO-E has no SDAC prices for DE-LU and FR on 21 Nov 2026 (only a separate German auction published a price, which is deliberately not used). Raw keeps only real prices; `int_prices_hourly_filled` fills missing hours from the same hour one week earlier with `is_imputed = true`, and a dbt test warns on any imputed hour and fails above 96.
 
 ## Key findings
 
