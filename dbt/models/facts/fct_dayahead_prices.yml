@@ -27,3 +27,6 @@ models:
       - name: price_eur_mwh
         tests:
           - not_null
+      - name: is_imputed
+        tests:
+          - not_null

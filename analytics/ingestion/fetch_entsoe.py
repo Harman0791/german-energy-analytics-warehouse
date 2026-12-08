@@ -19,6 +19,8 @@ def fetch_prices(client, zone, start, end):
     # 3. 15-minute prices (since Oct 2025) -> hourly average
     prices = prices.resample("1h").mean().round(4)
 
+    prices = prices.dropna()
+
     df = prices.to_frame("price_eur_mwh")
     df.index.name = "timestamp_utc"
     df = df.reset_index()
