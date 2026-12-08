@@ -109,7 +109,7 @@ Holt-Winters beat the baseline for France and Germany; for Spain, no model beat 
 
 - The backtest uses a single 30-day window. Shifting it by one day changed the best model for France, so a **rolling backtest** over many windows is the next step.
 - The models only use past prices. Adding **wind and solar forecasts, load forecasts and gas prices** (partly available from ENTSO-E) should improve accuracy most.
-- MAPE is reported but unreliable for electricity prices, which can be close to zero or negative; MAE is the main metric.
+-MAPE is not used: electricity prices can be close to zero or negative, which makes percentage errors meaningless. MAE is main metric, with RMSE to penalise large errors.
 - The wide pivot lists the four zones explicitly; with many zones, the columns should be generated (e.g. `dbt_utils.pivot`).
 
 ## Repository structure
