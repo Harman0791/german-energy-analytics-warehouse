@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: int_prices_hourly_filled
+    description: "Complete hourly grid per bidding zone. Source gaps filled from the same hour one week earlier (is_imputed = true)"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - timestamp_utc
+              - bidding_zone
+    columns:
+      - name: price_eur_mwh
+        tests:
+          - not_null
+      - name: is_imputed
+        tests:
+          - not_null
