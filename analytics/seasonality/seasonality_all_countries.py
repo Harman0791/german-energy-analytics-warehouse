@@ -30,6 +30,7 @@ def main():
     run_stl("germany", "avg_germany")
     run_stl("france", "avg_france")
     run_stl("spain", "avg_spain")
+    run_stl("belgium", "avg_belgium")
 
 if __name__ == "__main__":
     main()
