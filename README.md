@@ -36,7 +36,7 @@ marts: daily_average_prices, hourly_price_trends, rolling_averages,
 Python analytics: forecasts, seasonality, anomaly detection, model backtest
 ```
 
-Everything runs as one Prefect flow: `ingest → dbt build → forecasts → load → seasonality → anomalies → volatility → evaluation`.
+Everything runs as one Prefect flow: `ingest → dbt build → forecasts → seasonality → anomalies → volatility → evaluation`.
 
 ## Quick start
 
@@ -80,6 +80,7 @@ docker compose up pipeline
 - **Reproducible environment.** Python version, all packages and the Prefect server image are pinned. Containerising the project exposed several hidden local assumptions (an unpinned driver change, a manually loaded seed, tables assumed to exist), which are now fixed.
 - **Validated data.** Loaded prices were cross-checked against independent sources (SMARD / Energy-Charts).
 - **Source gaps are filled visibly, not hidden.** ENTSO-E has no SDAC prices for DE-LU and FR on 21 Nov 2026 (only a separate German auction published a price, which is deliberately not used). Raw keeps only real prices; `int_prices_hourly_filled` fills missing hours from the same hour one week earlier with `is_imputed = true`, and a dbt test warns on any imputed hour and fails above 96.
+- **One model definition for evaluation and forecasting.** All models live in analytics/forecasting/models.py, so the backtest evaluates exactly the code that produces the forecasts. Forecasts for all countries are written directly to one long-format table, price_forecasts.
 
 ## Key findings
 
@@ -119,7 +120,7 @@ Holt-Winters beat the baseline for France and Germany; for Spain, no model beat 
 ```
 analytics/
   ingestion/      ENTSO-E fetch + idempotent load
-  forecasting/    Prophet (DE), ARIMA (FR), Holt-Winters (ES), load to Postgres
+  forecasting/    shared models (models.py) + 30-day forecasts for all countries into price_forecasts
   seasonality/    STL decomposition
   anomalies/      anomaly detection
   volatility/     volatility statistics
