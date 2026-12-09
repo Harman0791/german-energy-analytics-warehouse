@@ -18,7 +18,7 @@ def calc():
     vol = df.groupby("hour_of_day")[numeric_cols].std().reset_index()
 
     # FIX: write to a NEW table, not the dbt view
-    vol.to_sql("volatility_python", engine, if_exists="replace", index=False)
+    vol.to_sql("volatility_by_hour_of_day", engine, if_exists="replace", index=False)
 
     print("Volatility calculated and saved to volatility_python.")
 

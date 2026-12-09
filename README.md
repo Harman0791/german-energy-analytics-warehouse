@@ -67,7 +67,7 @@ docker compose up pipeline
 | `dim_date` | date | Generated date spine (weekday, weekend flag, ...) |
 | `int_prices_hourly_wide` | timestamp_utc | Pivot feeding the wide-format marts |
 
-**52 dbt tests** run on every pipeline run, including unique keys, not-null checks, a price range check (−500 to 5,000 €/MWh), allowed bidding zones, and relationship tests between the fact and dimension tables. Because the pipeline uses `dbt build`, a failing test stops the run before bad data reaches the forecasts.
+**52 dbt tests** run on every pipeline run, including unique keys, not-null checks, a price range check (−600 to 5,000 €/MWh), allowed bidding zones, and relationship tests between the fact and dimension tables. Because the pipeline uses `dbt build`, a failing test stops the run before bad data reaches the forecasts.
 
 ## Engineering decisions
 
