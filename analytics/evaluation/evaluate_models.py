@@ -8,7 +8,7 @@ from analytics.db import get_engine
 
 
 HORIZON = 30  # days held back for testing
-COUNTRIES = {"germany": "avg_germany", "france": "avg_france", "spain": "avg_spain"}
+COUNTRIES = {"germany": "avg_germany", "france": "avg_france", "spain": "avg_spain","belgium":"avg_belgium"}
 
 
 
@@ -59,7 +59,7 @@ def calc_metrics(actual, pred):
 def main():
     engine = get_engine()
     df = pd.read_sql(
-        "SELECT date, avg_germany, avg_france, avg_spain FROM daily_average_prices ORDER BY date",
+        "SELECT date, avg_germany, avg_france, avg_spain, avg_belgium FROM daily_average_prices ORDER BY date",
         engine,
         parse_dates=["date"],
     ).set_index("date")
