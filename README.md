@@ -81,6 +81,7 @@ docker compose up pipeline
 - **Validated data.** Loaded prices were cross-checked against independent sources (SMARD / Energy-Charts).
 - **Source gaps are filled visibly, not hidden.** ENTSO-E has no SDAC prices for DE-LU and FR on 21 Nov 2026 (only a separate German auction published a price, which is deliberately not used). Raw keeps only real prices; `int_prices_hourly_filled` fills missing hours from the same hour one week earlier with `is_imputed = true`, and a dbt test warns on any imputed hour and fails above 96.
 - **One model definition for evaluation and forecasting.** All models live in analytics/forecasting/models.py, so the backtest evaluates exactly the code that produces the forecasts. Forecasts for all countries are written directly to one long-format table, price_forecasts.
+- **Model choice is data-driven.** Each country is forecast with the model that had the lowest MAE in the latest backtest, including the seasonal-naive baseline. For Germany and France the baseline currently wins, so it is used.
 
 ## Key findings
 
