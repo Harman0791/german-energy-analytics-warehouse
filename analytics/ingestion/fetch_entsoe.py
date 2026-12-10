@@ -3,7 +3,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from entsoe import EntsoePandasClient
 
-load_dotenv()
+load_dotenv(os.getenv("ENV_FILE", ".env"))
 
 
 def fetch_prices(client, zone, start, end):
