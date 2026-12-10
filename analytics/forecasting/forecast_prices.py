@@ -2,6 +2,7 @@
     written to price_forecasts table """
 
 import pandas as pd
+import sqlalchemy as sa
 from analytics.db import get_engine
 from analytics.forecasting.models import MODELS 
 
@@ -9,11 +10,23 @@ HORIZON = 30 # days to forecast
 TABLE = "price_forecasts"
 COUNTRIES = { "germany":"avg_germany", "france":"avg_france",
              "spain":"avg_spain", "belgium": "avg_belgium"}
-MODEL_PER_COUNTRY = { "germany":"prophet","france":"arima",
+DEFAULT_MODELS = { "germany":"prophet","france":"arima",
                      "spain":"holt_winters", "belgium":"prophet"}
+
+def best_models(engine):
+    """ Model with the lowest MAE per country, from the latest evaluation run."""
+    if not sa.inspect(engine).has_table("model_evaluation"):
+        return {}
+    rows = pd.read_sql("""
+           SELECT DISTINCT ON (country) country, model
+           FROM model_evaluation
+           ORDER BY country, mae
+    """,engine)
+    return dict(zip(rows["country"], rows["model"]))
 
 def main():
     engine = get_engine()
+    chosen = best_models(engine)
     columns = ", ".join(COUNTRIES.values())
     df = pd.read_sql(
         f" SELECT date, {columns} FROM daily_average_prices ORDER BY date",
@@ -26,7 +39,7 @@ def main():
                           periods=HORIZON, freq="D")
     results=[]
     for country, column in COUNTRIES.items():
-        model_name = MODEL_PER_COUNTRY[country]
+        model_name = chosen.get(country, DEFAULT_MODELS[country])
         predictions = MODELS[model_name](df[column],HORIZON)
         results.append(pd.DataFrame({
             "date":dates,

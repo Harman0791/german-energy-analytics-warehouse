@@ -38,11 +38,12 @@ def evaluation():
 def energy_pipeline():
     ingest_data()
     run_dbt()
+    evaluation()
     forecast_prices()
     seasonality()
     anomalies()
     volatility()
-    evaluation()
+    
     
 
 #-----ENTRY POINT------#

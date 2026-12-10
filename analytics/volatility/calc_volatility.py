@@ -2,7 +2,7 @@ import pandas as pd
 from analytics.db import get_engine
 
 engine = get_engine()
-
+TABLE = "volatility_by_hour_of_day"
 
 def calc():
     df = pd.read_sql("""
@@ -18,9 +18,9 @@ def calc():
     vol = df.groupby("hour_of_day")[numeric_cols].std().reset_index()
 
     # FIX: write to a NEW table, not the dbt view
-    vol.to_sql("volatility_by_hour_of_day", engine, if_exists="replace", index=False)
+    vol.to_sql(TABLE, engine, if_exists="replace", index=False)
 
-    print("Volatility calculated and saved to volatility_python.")
+    print(f"Volatility calculated and saved to {TABLE}")
 
 if __name__ == "__main__":
     calc()
