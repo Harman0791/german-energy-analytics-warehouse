@@ -45,8 +45,8 @@ jobs:
           echo "Runner IP: $RUNNER_IP"
           az postgres flexible-server firewall-rule create \
             --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
-            --name ${{ vars.AZURE_PG_SERVER }} \
-            --rule-name github-run-${{ github.run_id }} \
+            --server-name ${{ vars.AZURE_PG_SERVER }} \
+            --name github-run-${{ github.run_id }} \
             --start-ip-address $RUNNER_IP \
             --end-ip-address $RUNNER_IP
 
