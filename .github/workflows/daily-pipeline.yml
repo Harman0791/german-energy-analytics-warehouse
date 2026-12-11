@@ -58,6 +58,6 @@ jobs:
         run: |
           az postgres flexible-server firewall-rule delete \
             --resource-group ${{ vars.AZURE_RESOURCE_GROUP }} \
-            --name ${{ vars.AZURE_PG_SERVER }} \
-            --rule-name github-run-${{ github.run_id }} \
+            --server-name ${{ vars.AZURE_PG_SERVER }} \
+            --name github-run-${{ github.run_id }} \
             --yes
