@@ -9,3 +9,6 @@ statsmodels==0.14.6
 prefect==3.8.6
 dbt-core==1.12.0
 dbt-postgres==1.11.0
+
+# Pinned: Prefect 3.8.6's built-in server breaks with newer FastAPI versions
+fastapi==0.141.1
