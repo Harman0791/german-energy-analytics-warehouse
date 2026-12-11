@@ -1,5 +1,10 @@
 from prefect import flow, task
 import subprocess
+import os
+from dotenv import load_dotenv
+
+# Load local or cloud settings; every step (Python scripts and dbt) inherits them
+load_dotenv(os.getenv("ENV_FILE", ".env"))
 
 #--------------- TASKS ----------- #
 
