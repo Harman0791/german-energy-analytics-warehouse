@@ -1,5 +1,7 @@
 -- Intermediate: load, solar and wind forecasts side by side, one row per hour and bidding zone.
--- Zones that never report offshore wind (e.g. Spain) have none, so their offshore value is 0.
+-- Offshore wind is 0 where it does not exist or was not reported yet:
+--   * zones without offshore wind (Spain) never report it
+--   * France reports it only from 7 Aug 2023; earlier hours are treated as 0 (documented assumption)
 
 WITH load AS (
     SELECT timestamp_utc, bidding_zone, load_forecast_mw
@@ -17,8 +19,9 @@ wind_solar AS (
     GROUP BY timestamp_utc, bidding_zone
 ),
 
-offshore_zones AS (
-    SELECT bidding_zone, BOOL_OR(source = 'wind_offshore') AS has_offshore
+offshore_start AS (
+    SELECT bidding_zone,
+           MIN(timestamp_utc) FILTER (WHERE source = 'wind_offshore') AS first_offshore_hour
     FROM {{ ref('stg_wind_solar_forecast') }}
     GROUP BY bidding_zone
 )
@@ -29,10 +32,14 @@ SELECT
     l.load_forecast_mw,
     w.solar_mw,
     w.wind_onshore_mw,
-    CASE WHEN o.has_offshore THEN w.wind_offshore_mw ELSE 0 END AS wind_offshore_mw
+    CASE
+        WHEN o.first_offshore_hour IS NULL THEN 0
+        WHEN COALESCE(l.timestamp_utc, w.timestamp_utc) < o.first_offshore_hour THEN 0
+        ELSE w.wind_offshore_mw
+    END AS wind_offshore_mw
 FROM load l
 FULL OUTER JOIN wind_solar w
     ON  l.timestamp_utc = w.timestamp_utc
     AND l.bidding_zone  = w.bidding_zone
-LEFT JOIN offshore_zones o
+LEFT JOIN offshore_start o
     ON o.bidding_zone = COALESCE(l.bidding_zone, w.bidding_zone)

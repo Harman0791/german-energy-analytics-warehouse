@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: daily_fundamentals
+    description: "Daily average load, solar, wind and residual load per bidding zone. Grain: one row per date and bidding_zone."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [date, bidding_zone]
+    columns:
+      - name: avg_load_mw
+        tests: [not_null]
+      - name: avg_residual_load_mw
+        tests: [not_null]

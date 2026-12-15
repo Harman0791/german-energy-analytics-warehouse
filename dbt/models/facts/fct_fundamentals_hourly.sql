@@ -1,5 +1,6 @@
 -- Fact: complete hourly grid of load, solar and wind forecasts per bidding zone.
--- Hours missing at the source are filled from the same hour one week earlier (is_imputed = true).
+-- Missing hours are filled from the same hour in the most recent of the previous
+-- three weeks that has data (is_imputed = true).
 -- Residual load = load - solar - wind: the demand that conventional power plants must cover.
 
 {{ config(materialized='table') }}
@@ -34,12 +35,24 @@ filled AS (
     SELECT
         timestamp_utc,
         bidding_zone,
-        COALESCE(load_forecast_mw, LAG(load_forecast_mw, 168) OVER w) AS load_forecast_mw,
-        COALESCE(solar_mw,         LAG(solar_mw, 168)         OVER w) AS solar_mw,
-        COALESCE(wind_onshore_mw,  LAG(wind_onshore_mw, 168)  OVER w) AS wind_onshore_mw,
-        COALESCE(wind_offshore_mw, LAG(wind_offshore_mw, 168) OVER w) AS wind_offshore_mw,
+        COALESCE(load_forecast_mw,
+                 LAG(load_forecast_mw, 168) OVER w,
+                 LAG(load_forecast_mw, 336) OVER w,
+                 LAG(load_forecast_mw, 504) OVER w)  AS load_forecast_mw,
+        COALESCE(solar_mw,
+                 LAG(solar_mw, 168) OVER w,
+                 LAG(solar_mw, 336) OVER w,
+                 LAG(solar_mw, 504) OVER w)          AS solar_mw,
+        COALESCE(wind_onshore_mw,
+                 LAG(wind_onshore_mw, 168) OVER w,
+                 LAG(wind_onshore_mw, 336) OVER w,
+                 LAG(wind_onshore_mw, 504) OVER w)   AS wind_onshore_mw,
+        COALESCE(wind_offshore_mw,
+                 LAG(wind_offshore_mw, 168) OVER w,
+                 LAG(wind_offshore_mw, 336) OVER w,
+                 LAG(wind_offshore_mw, 504) OVER w)  AS wind_offshore_mw,
         (load_forecast_mw IS NULL OR solar_mw IS NULL
-         OR wind_onshore_mw IS NULL OR wind_offshore_mw IS NULL)       AS is_imputed
+         OR wind_onshore_mw IS NULL OR wind_offshore_mw IS NULL) AS is_imputed
     FROM joined
     WINDOW w AS (PARTITION BY bidding_zone ORDER BY timestamp_utc)
 )
