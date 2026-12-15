@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: fct_fundamentals_hourly
+    description: "Hourly load, solar and wind forecasts plus residual load. Grain: one row per timestamp_utc and bidding_zone."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - timestamp_utc
+              - bidding_zone
+    columns:
+      - name: bidding_zone
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: bidding_zone
+      - name: date_local
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date
+      - name: load_forecast_mw
+        tests: [not_null]
+      - name: solar_mw
+        tests: [not_null]
+      - name: wind_onshore_mw
+        tests: [not_null]
+      - name: wind_offshore_mw
+        tests: [not_null]
+      - name: is_imputed
+        tests: [not_null]
