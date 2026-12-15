@@ -9,7 +9,7 @@ from entsoe.exceptions import NoMatchingDataError
 from requests.exceptions import ConnectionError, HTTPError, Timeout
 
 from analytics.db import get_engine
-from analytics.ingestion.fetch_entsoe import fetch_load_forecast, fetch_prices
+from analytics.ingestion.fetch_entsoe import fetch_load_forecast, fetch_prices, fetch_wind_solar_forecast
 
 ZONES = ["DE_LU", "FR", "ES", "BE"]
 START = pd.Timestamp("2023-01-01", tz="Europe/Berlin")
@@ -18,6 +18,8 @@ START = pd.Timestamp("2023-01-01", tz="Europe/Berlin")
 DATASETS = [
     {"table": "raw_dayahead_prices", "value_column": "price_eur_mwh",    "fetch": fetch_prices},
     {"table": "raw_load_forecast",   "value_column": "load_forecast_mw", "fetch": fetch_load_forecast},
+    {"table": "raw_wind_solar_forecast", "value_column": "forecast_mw",
+          "extra_keys": ["source"], "fetch": fetch_wind_solar_forecast},
 ]
 
 # Table names cannot be SQL parameters, so they are filled in with .format().
@@ -25,10 +27,10 @@ DATASETS = [
 CREATE_TABLE = """
 CREATE TABLE IF NOT EXISTS {table} (
     timestamp_utc  TIMESTAMPTZ NOT NULL,
-    bidding_zone   TEXT        NOT NULL,
+    bidding_zone   TEXT        NOT NULL, {extra_columns}
     {value_column} NUMERIC,
     loaded_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (timestamp_utc, bidding_zone)
+    PRIMARY KEY (timestamp_utc, bidding_zone{extra_key_list})
 );
 """
 
@@ -73,6 +75,14 @@ def fetch_with_retry(fetch, client, zone, start, end, attempts=5):
                   f"retrying in {wait}s ...", flush=True)
             time.sleep(wait)
 
+def create_table_sql(dataset):
+    """CREATE TABLE for a dataset; extra key columns (like source) join the primary key."""
+    keys = dataset.get("extra_keys", [])
+    extra_columns = "".join(f"\n    {key} TEXT NOT NULL," for key in keys)
+    extra_key_list = "".join(f", {key}" for key in keys)
+    return CREATE_TABLE.format(table=dataset["table"], value_column=dataset["value_column"],
+                               extra_columns=extra_columns, extra_key_list=extra_key_list)
+
 
 def ingest(full=False):
     engine = get_engine()
@@ -88,7 +98,7 @@ def ingest(full=False):
     for dataset in DATASETS:
         table = dataset["table"]
         with engine.begin() as conn:
-            conn.execute(sa.text(CREATE_TABLE.format(**dataset)))
+            conn.execute(sa.text(create_table_sql(dataset)))
         print(f"--- {table} ---", flush=True)
 
         for zone in ZONES:
