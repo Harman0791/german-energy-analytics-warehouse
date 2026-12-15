@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: energy_raw
-    description: "RAW ENTSO-E day-ahead electricity price data."
+    description: "Raw ENTSO-E data: day-ahead prices, load forecasts and wind/solar forecasts.."
     schema: public
     tables:
       - name: raw_dayahead_prices
@@ -28,3 +28,48 @@ sources:
               - not_null:
                   config:
                     severity: warn
+      
+      - name: raw_load_forecast
+        description: "Hourly day-ahead load forecast in MW (UTC), loaded by analytics/ingestion/ingest_data.py"
+        tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - timestamp_utc
+                  - bidding_zone
+        columns:
+          - name: timestamp_utc
+            tests:
+              - not_null
+          - name: bidding_zone
+            tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ['DE_LU', 'FR', 'ES', 'BE']
+
+      - name: raw_wind_solar_forecast
+        description: "Hourly day-ahead wind and solar forecast in MW (UTC), one row per source"
+        tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - timestamp_utc
+                  - bidding_zone
+                  - source
+        columns:
+          - name: timestamp_utc
+            tests:
+              - not_null
+          - name: bidding_zone
+            tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ['DE_LU', 'FR', 'ES', 'BE']
+          - name: source
+            tests:
+              - not_null
+              - accepted_values:
+                  arguments:
+                    values: ['solar', 'wind_onshore', 'wind_offshore']
