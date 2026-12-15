@@ -35,6 +35,17 @@ def fetch_load_forecast(client,zone,start,end):
     load = client.query_load_forecast(zone, start=start,end=end)["Forecasted Load"]
     return to_rows(to_hourly_utc(load, end), "load_forecast_mw", zone) 
 
+def fetch_wind_solar_forecast(client,zone,start,end):
+    """ Day-ahead wind and solar forecast (MW) as hourly rows in UTC, one row per source."""
+    ws = client.query_wind_and_solar_forecast(zone, start = start, end =end)
+    frames = []
+    for column in ws.columns:
+        # "Wind Onshore" -> "wind_onshore"
+        source = column.lower().replace(" ","_")
+        rows = to_rows(to_hourly_utc(ws[column],end),"forecast_mw",zone)
+        rows["source"] = source
+        frames.append(rows)
+    return pd.concat(frames,ignore_index=True)
 
 if __name__ == "__main__":
     client = EntsoePandasClient(api_key=os.getenv("ENTSOE_API_KEY"),
@@ -64,6 +75,12 @@ if __name__ == "__main__":
                              pd.Timestamp("2025-10-25", tz="Europe/Berlin"),
                              pd.Timestamp("2025-10-27", tz="Europe/Berlin"))
         print("Test 4 rows: ", len(df),"(expected 49)")
+    # Test 5: wind/solar for Belgium (3 sources, mixed 15-min and hourly resolution)
+        df = fetch_wind_solar_forecast(client, "BE",
+                                       pd.Timestamp("2026-12-01", tz="Europe/Berlin"),
+                                       pd.Timestamp("2026-12-08", tz="Europe/Berlin"))
+        print("Test 5 rows:", len(df), "(expected 504)")
+        print(df.groupby("source").size().to_dict())
 
     except Exception as e:
         # Never print the full message: it contains the URL with the API key
