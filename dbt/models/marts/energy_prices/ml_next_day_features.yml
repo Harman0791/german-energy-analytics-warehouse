@@ -8,7 +8,8 @@ models:
       of 24 h and 168 h. price_eur_mwh is the label.
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [timestamp_utc, bidding_zone]
+          arguments:
+            combination_of_columns: [timestamp_utc, bidding_zone]
     columns:
       - name: price_eur_mwh
         tests: [not_null]

@@ -22,6 +22,11 @@ def forecast_prices():
     subprocess.run(["python", "-m", "analytics.forecasting.forecast_prices"], check=True)
 
 @task
+def next_day_model():
+    # Next-day hourly model with day-ahead fundamentals; reads ml_next_day_features (dbt)
+    subprocess.run(["python", "-m", "analytics.forecasting.next_day_model"], check=True)
+
+@task
 def seasonality():
     subprocess.run(["python", "-m","analytics.seasonality.seasonality_all_countries"], check=True)
 
@@ -45,6 +50,7 @@ def energy_pipeline():
     run_dbt()
     evaluation()
     forecast_prices()
+    next_day_model()
     seasonality()
     anomalies()
     volatility()
