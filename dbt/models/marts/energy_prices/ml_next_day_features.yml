@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: ml_next_day_features
+    description: >
+      Hourly features for the next-day price model. All inputs are known before the
+      day-ahead auction closes: day-ahead forecasts for load/wind/solar and price lags
+      of 24 h and 168 h. price_eur_mwh is the label.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [timestamp_utc, bidding_zone]
+    columns:
+      - name: price_eur_mwh
+        tests: [not_null]
+      - name: price_lag_24h
+        tests: [not_null]
+      - name: price_lag_168h
+        tests: [not_null]
+      - name: residual_load_mw
+        tests: [not_null]
+      - name: has_imputed_values
+        tests: [not_null]
+      - name: residual_load_lag_24h
+        tests: [not_null]
