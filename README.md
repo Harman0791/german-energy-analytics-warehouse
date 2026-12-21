@@ -109,6 +109,42 @@ France is the cheapest of the four markets; Germany is the most expensive.
 
 Holt-Winters beat the baseline for France and Germany; for Spain, no model beat it. Models trained only on past prices could not anticipate the regime shift of the test month, whose prices were driven by gas prices and weather.
 
+## Power BI dashboard
+
+A three-page report on top of the Azure PostgreSQL warehouse
+(`powerbi/energy_dashboard.pbix`).
+
+**Data model:** the same star schema as in dbt: two fact tables
+(`fct_dayahead_prices`, `fct_fundamentals_hourly`), the model evaluation results,
+and shared dimensions for country and date. Single-direction relationships from the
+dimensions to the facts, so one country or date filter applies to every table.
+
+![Power BI data model](docs/images/powerbi_model.png)
+
+**1. Prices:** KPIs (average, min/max, negative-price hours, data freshness),
+monthly prices per country and the average daily profile. The profile shows the
+"duck curve": cheap at midday because of solar, expensive in the evening.
+
+![Prices page](docs/images/powerbi_prices.png)
+
+**2. Fundamentals vs price:** daily residual load against price, coloured by year,
+plus solar and wind by hour and by month. At the same residual load, 2026 prices sit
+clearly higher than in 2024–2025: a level shift driven by fuel prices that are not in
+the data. This is why the next-day model predicts changes instead of levels.
+
+![Fundamentals page](docs/images/powerbi_fundamentals.png)
+
+**3. Next-day model:** MAE per model and country, and the improvement from adding
+day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
+
+![Next-day model page](docs/images/powerbi_next_day.png)
+
+**Design choices**
+- **Import mode** instead of DirectQuery: the data volume is small, visuals stay fast,
+  and the report keeps working when the database is offline.
+- **Measures** (DAX) for every KPI, so all visuals share one definition.
+- Calculated in the warehouse where possible; Power BI only aggregates.
+
 ## Limitations and next steps
 
 - The backtest uses a single 30-day window. Shifting it by one day changed the best model for France, so a **rolling backtest** over many windows is the next step.
