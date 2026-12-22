@@ -1,6 +1,12 @@
 # European Day-Ahead Electricity Price Warehouse
 
-An end-to-end data engineering project that ingests hourly day-ahead electricity prices for **Germany-Luxembourg, France, Spain and Belgium** from the ENTSO-E Transparency Platform, models them in a tested **dbt star schema** on PostgreSQL, and runs forecasting and analytics on top, all orchestrated with **Prefect** and runnable with **one Docker command**.
+An end-to-end data engineering project for the day-ahead electricity markets of
+**Germany-Luxembourg, France, Spain and Belgium**. It ingests hourly prices plus
+day-ahead **load and wind/solar forecasts** from the ENTSO-E Transparency Platform,
+models them in a tested **dbt star schema** on PostgreSQL, and runs forecasting,
+anomaly detection and a **next-day price model** on top. The pipeline is orchestrated
+with **Prefect**, runs **daily in Azure via GitHub Actions**, and feeds a
+**Power BI** dashboard. Locally, everything starts with **one Docker command**.
 
 ![Prefect pipeline run](docs/images/prefect_pipeline_run.jpg)
 
@@ -9,34 +15,42 @@ An end-to-end data engineering project that ingests hourly day-ahead electricity
 | Layer | Tools |
 |---|---|
 | Ingestion | Python, ENTSO-E API (`entsoe-py`), pandas |
-| Warehouse | PostgreSQL 16 |
+| Warehouse | PostgreSQL (Docker locally, Azure Database for PostgreSQL in the cloud) |
 | Transformation & tests | dbt (with `dbt_utils`) |
 | Orchestration | Prefect 3 |
-| Analytics | Prophet, ARIMA, Holt-Winters, STL decomposition (`statsmodels`) |
+| Scheduling / CI | GitHub Actions (daily run against Azure) |
+| Analytics & ML | scikit-learn (gradient boosting), Prophet, ARIMA, Holt-Winters, STL (`statsmodels`) |
+| BI | Power BI Desktop |
 | Packaging | Docker, Docker Compose |
 
 ## Architecture
 
 ```
 ENTSO-E API
-    │  hourly prices, UTC, incremental + idempotent loads
+    │  prices, load forecasts, wind/solar forecasts
+    │  UTC, hourly, incremental + idempotent loads
     ▼
-raw_dayahead_prices                  (PostgreSQL, raw layer)
+raw_dayahead_prices · raw_load_forecast · raw_wind_solar_forecast   (raw layer)
     ▼
-stg_dayahead_prices                  (dbt staging: long format, local time added)
+staging models                          (dbt: typed, cleaned)
     ▼
-fct_dayahead_prices ── dim_country   (dbt star schema)
-         │           └ dim_date
-         ▼
-int_prices_hourly_wide               (dbt intermediate: one column per country)
+int_prices_hourly_filled                (complete hourly grid, gaps flagged)
+int_fundamentals_hourly                 (wind/solar pivot + load)
     ▼
-marts: daily_average_prices, hourly_price_trends, rolling_averages,
-       volatility, anomalies, country_comparison
+fct_dayahead_prices ─┬─ dim_country     (dbt star schema)
+fct_fundamentals_hourly ┴─ dim_date
     ▼
-Python analytics: forecasts, seasonality, anomaly detection, model backtest
+marts: daily prices, fundamentals, ml_next_day_features, anomalies,
+       weekday_weekend_prices, volatility, ...
+    ▼
+Python analytics: 30-day forecasts, next-day model, seasonality, anomaly detection
+    ▼
+Power BI dashboard
 ```
 
-Everything runs as one Prefect flow: `ingest → dbt build → forecasts → seasonality → anomalies → volatility → evaluation`.
+Everything runs as one Prefect flow:
+`ingest → dbt build → evaluation → 30-day forecasts → next-day model → seasonality → anomalies → volatility`.
+GitHub Actions starts it every day against the Azure database.
 
 ## Quick start
 
@@ -55,50 +69,117 @@ docker compose up pipeline
 - Prefect UI: http://localhost:4200
 - PostgreSQL: `localhost:5433` (credentials from `.env`)
 
+### Running against Azure
+
+The same pipeline runs against an Azure Database for PostgreSQL by switching the
+environment file: `ENV_FILE=.env.azure` (see `.env.example`). In production,
+GitHub Actions runs it daily: it opens a temporary firewall rule for the runner,
+runs the Prefect flow, and removes the rule again, even if the run fails.
+Credentials come from GitHub secrets, never from the repository.
+
 ## Data model
 
 | Model | Grain | Purpose |
 |---|---|---|
-| `raw_dayahead_prices` | timestamp_utc × bidding_zone | Exactly what the API delivered |
-| `stg_dayahead_prices` | timestamp_utc × bidding_zone | Cleaned, typed, local date/hour added |
-| `int_prices_hourly_filled` | timestamp_utc × bidding_zone | Complete hourly grid; source gaps filled from the same hour a week earlier (`is_imputed`) |
-| `fct_dayahead_prices` | timestamp_utc × bidding_zone | Fact table (materialized as table) |
+| `raw_dayahead_prices` | timestamp_utc × bidding_zone | Prices exactly as the API delivered them |
+| `raw_load_forecast` | timestamp_utc × bidding_zone | Day-ahead load forecast |
+| `raw_wind_solar_forecast` | timestamp_utc × bidding_zone × source | Day-ahead solar, wind onshore and offshore forecasts (long format) |
+| `stg_*` | as raw | Cleaned and typed; local date/hour added for prices |
+| `int_prices_hourly_filled` | timestamp_utc × bidding_zone | Complete hourly price grid; gaps filled from the same hour a week earlier (`is_imputed`) |
+| `int_fundamentals_hourly` | timestamp_utc × bidding_zone | Wind/solar pivoted per source and joined with load |
+| `fct_dayahead_prices` | timestamp_utc × bidding_zone | Price fact table |
+| `fct_fundamentals_hourly` | timestamp_utc × bidding_zone | Complete grid of load, solar, wind and **residual load** (load − solar − wind); gaps filled from 1–3 weeks earlier (`is_imputed`) |
 | `dim_country` | bidding_zone | From a dbt seed |
-| `dim_date` | date | Generated date spine (weekday, weekend flag, ...) |
-| `int_prices_hourly_wide` | timestamp_utc | Pivot feeding the wide-format marts |
+| `dim_date` | date | Generated date spine (year, month, weekday, weekend flag) |
+| `ml_next_day_features` | timestamp_utc × bidding_zone | Features for the next-day model, all known before the auction closes |
+| `anomalies` | timestamp_utc × bidding_zone | Hourly price anomalies (same-hour rolling baseline, z-score) |
+| `weekday_weekend_prices` | year × bidding_zone | Weekday vs weekend prices, using `dim_date` |
 
-**52 dbt tests** run on every pipeline run, including unique keys, not-null checks, a price range check (−600 to 5,000 €/MWh), allowed bidding zones, and relationship tests between the fact and dimension tables. Because the pipeline uses `dbt build`, a failing test stops the run before bad data reaches the forecasts.
+**101 dbt tests** run on every pipeline run: unique keys, not-null checks, a price range
+check (−600 to 5,000 €/MWh), non-negative MW values, allowed bidding zones and sources,
+and relationship tests between facts and dimensions. Singular tests watch data quality
+over time: they warn on any gap-filled hour and fail above a measured baseline, and
+they warn if the anomaly rule flags more than 5% of hours. Because the pipeline uses
+`dbt build`, a failing test stops the run before bad data reaches the forecasts.
 
 ## Engineering decisions
 
+### Ingestion
 - **UTC timestamps as keys.** Local time has a missing hour in spring and a repeated hour in autumn (daylight saving time). An earlier CSV version of this project had exactly these duplicates and gaps. Storing UTC removes the problem; local time is only derived for analysis.
-- **15-minute to hourly.** Since 1 October 2025 the EU day-ahead market clears in 15-minute intervals. Ingestion averages them to hourly values (the same method as the official hourly index), so the full history has one consistent resolution.
+- **15-minute to hourly.** Since 1 October 2025 the EU day-ahead market clears in 15-minute intervals. Ingestion averages them to hourly values (the same method as the official hourly index), so the full history has one consistent resolution. The same cleaning also handles Belgium's wind/solar data, which mixes hourly and 15-minute values.
+- **One generic loader for all datasets.** Prices, load and wind/solar forecasts are entries in one config list (table, value column, fetch function, extra key columns). Adding a dataset means adding one entry, not a new script. Table names in SQL templates come only from this config, never from user input.
 - **Idempotent loads.** Each chunk deletes its exact time range and re-inserts it in one transaction. Re-running the pipeline never creates duplicates, and a primary key enforces this in the database too.
-- **Incremental with a high-watermark.** Each zone reloads from 7 days before its last loaded hour (picking up late corrections). A missed run or a longer break catches up automatically instead of leaving a gap. A full reload runs automatically on an empty database, or manually with `--full`.
+- **Never delete on an empty response.** If the API returns no data for a period, existing rows are kept instead of being replaced with nothing.
+- **Incremental with a high-watermark.** Each zone and dataset reloads from 7 days before its last loaded hour (picking up late corrections). A missed run or a longer break catches up automatically instead of leaving a gap. A full reload runs automatically on an empty database, or manually with `--full`.
 - **Monthly chunks.** Large requests silently lost one hour per year at internal boundaries of the API client. Monthly chunks fixed it, verified by a NULL-count check before and after.
-- **Retry with backoff.** The ENTSO-E API occasionally returns server errors. Failed requests are retried with increasing waits, and only the error type is logged, so the API token never appears in logs.
-- **Reproducible environment.** Python version, all packages and the Prefect server image are pinned. Containerising the project exposed several hidden local assumptions (an unpinned driver change, a manually loaded seed, tables assumed to exist), which are now fixed.
+- **Retry with backoff.** The ENTSO-E API occasionally returns server errors (e.g. 599 when overloaded). Failed requests are retried with increasing waits, and only the error type is logged, so the API token never appears in logs.
+
+### Data quality
 - **Validated data.** Loaded prices were cross-checked against independent sources (SMARD / Energy-Charts).
-- **Source gaps are filled visibly, not hidden.** ENTSO-E has no SDAC prices for DE-LU and FR on 21 Nov 2026 (only a separate German auction published a price, which is deliberately not used). Raw keeps only real prices; `int_prices_hourly_filled` fills missing hours from the same hour one week earlier with `is_imputed = true`, and a dbt test warns on any imputed hour and fails above 96.
-- **One model definition for evaluation and forecasting.** All models live in analytics/forecasting/models.py, so the backtest evaluates exactly the code that produces the forecasts. Forecasts for all countries are written directly to one long-format table, price_forecasts.
-- **Model choice is data-driven.** Each country is forecast with the model that had the lowest MAE in the latest backtest, including the seasonal-naive baseline. For Germany and France the baseline currently wins, so it is used.
+- **Source gaps are filled visibly, not hidden.** ENTSO-E has no SDAC prices for DE-LU and FR on 21 Nov 2026 (only a separate German auction published a price, which is deliberately not used). Raw keeps only real values; the intermediate and fact models fill missing hours with `is_imputed = true`. Prices use the same hour one week earlier; fundamentals look back up to three weeks, because some source gaps last several days in a row.
+- **Thresholds based on measurement.** Imputation tests warn on any filled hour and fail only clearly above the measured baseline (fundamentals: 703 filled hours, about 0.5%, mostly Spain at 1.9%), so a broken load stops the pipeline but normal source gaps don't.
+- **Documented source assumptions.** Germany uses the DE-LU zone, the same as the prices. Spain has no offshore wind (treated as 0); France reports offshore wind only from August 2023 (earlier hours treated as 0).
+- **An anomaly rule that means something.** The first rule (20 €/MWh away from a 24-hour average) flagged about 50% of all hours, because that average contains the normal daily cycle. The current rule compares each hour with the same hour on the previous 28 days, in standard deviations, and flags about 2–3%. A test warns if the share ever exceeds 5%.
+- **One calendar.** Weekday, weekend and year come from `dim_date`, so marts don't each redefine them.
+
+### Forecasting
+- **One model definition for evaluation and forecasting.** All 30-day models live in `analytics/forecasting/models.py`, so the backtest evaluates exactly the code that produces the forecasts. Forecasts for all countries are written to one long-format table, `price_forecasts`.
+- **Model choice is data-driven.** Each country is forecast with the model that had the lowest MAE in the latest backtest. The seasonal-naive baseline is part of every comparison, so a model is only used when it actually beats it.
+- **No leakage in the next-day model.** Load and wind/solar forecasts are only published day-ahead, so they are used in a separate next-day model, never in the 30-day forecast. Every input is known before the auction closes: day-ahead forecasts (never actual values) and price lags from past auctions, joined on exact timestamps. Train/test split by date, never random.
+- **Predict changes, not levels.** The first next-day model was worse than "same price as yesterday": the price per GW of residual load rose by about 50% in 2026, and a tree model trained on 2023–2025 levels can't follow such a shift. Predicting the change from yesterday's price fixed it.
+
+### Environments and cloud
+- **One codebase, two environments.** `ENV_FILE` selects the local or the Azure database; dbt uses separate targets for both. Secrets stay in untracked `.env` files and GitHub secrets.
+- **Minimal firewall exposure.** The Azure server only accepts known IPs. The daily GitHub Actions run adds a rule for its own runner and removes it at the end, even if the run fails.
+- **Reproducible environment.** Python version, all packages and the Prefect server image are pinned. Containerising the project exposed several hidden local assumptions (an unpinned driver change, a manually loaded seed, tables assumed to exist), which are now fixed.
 
 ## Key findings
 
-**Weekend prices are about 25% lower** (2025 averages, €/MWh):
+**Day-ahead fundamentals improve next-day price forecasts by 14–32%.**
+Next-day hourly model per zone (gradient boosting, predicting the change from yesterday's
+price). Test period 1 Jul – 15 Dec 2026, MAE in €/MWh, lower is better:
 
-| Country | Weekday | Weekend |
-|---|---|---|
-| Germany & Luxembourg | 96.21 | 72.03 |
-| Belgium | 88.58 | 67.49 |
-| Spain | 70.97 | 51.02 |
-| France | 66.06 | 48.56 |
+| Model | Belgium | Germany & Lux. | Spain | France |
+|---|---|---|---|---|
+| Naive: same hour yesterday | 37.26 | 41.75 | 29.23 | 36.88 |
+| Gradient boosting, prices only | 32.83 | 37.33 | 25.85 | 32.82 |
+| Gradient boosting + load/wind/solar forecasts | **27.57** | **25.46** | **20.07** | **28.12** |
+| Improvement from fundamentals | 16.0% | 31.8% | 22.4% | 14.3% |
 
-France is the cheapest of the four markets; Germany is the most expensive.
+Germany benefits most, matching its high share of wind and solar; France least, where
+nuclear dominates. This is a single test period; a rolling backtest is the next step.
 
-**November 2026 price spike.** In the 30 days up to 17 November 2026, the German daily average price was 214.50 €/MWh (standard deviation 80, range 13 to 351), more than double the 2025 average, driven by high gas prices and low wind.
+**2026 prices shifted up at the same residual load.** In Germany, the average price per
+GW of residual load was 2.6–3.1 €/MWh in 2023–2025 and 4.6 in 2026 (about +50%), while
+the residual load itself barely changed. The driver (fuel prices) is not in the data.
+A first next-day model trained on price levels failed because of this; predicting
+day-over-day changes solved it.
 
-**Model backtest** (train until 18 Oct 2026, test 19 Oct – 17 Nov 2026, MAE in €/MWh, lower is better):
+**Weekend prices are 24–28% lower** (2025 averages, €/MWh, from `weekday_weekend_prices`):
+
+| Country | Weekday | Weekend | Discount |
+|---|---|---|---|
+| Germany & Luxembourg | 96.21 | 72.03 | 25.1% |
+| Belgium | 88.58 | 67.49 | 23.8% |
+| Spain | 70.97 | 51.02 | 28.1% |
+| France | 66.06 | 48.56 | 26.5% |
+
+Spain has the largest discount: lower weekend demand meets an unchanged solar surplus.
+
+**The duck curve is clearly visible.** Average prices dip at midday (solar) and peak in
+the evening. Spain has the deepest midday dip (about 40 €/MWh); Germany the highest
+evening peak (about 145 €/MWh).
+
+**Negative prices are frequent.** The four zones had 6,411 hours with negative prices
+(Jan 2023 – Dec 2026). The strongest anomaly in Germany is 2 July 2023, 14:00, when the
+price hit the market floor of −500 €/MWh on a sunny Sunday with low demand.
+
+**November 2026 price spike.** In the 30 days up to 17 November 2026, the German daily
+average price was 214.50 €/MWh (standard deviation 80, range 13 to 351), more than double
+the 2025 average, driven by high gas prices and low wind.
+
+**30-day model backtest** (train until 18 Oct 2026, test 19 Oct – 17 Nov 2026, MAE in
+€/MWh, lower is better):
 
 | Model | France | Germany | Spain |
 |---|---|---|---|
@@ -107,7 +188,9 @@ France is the cheapest of the four markets; Germany is the most expensive.
 | Prophet | 80.25 | 79.49 | 65.47 |
 | Seasonal naive (baseline) | 67.92 | 72.41 | **49.48** |
 
-Holt-Winters beat the baseline for France and Germany; for Spain, no model beat it. Models trained only on past prices could not anticipate the regime shift of the test month, whose prices were driven by gas prices and weather.
+Holt-Winters beat the baseline for France and Germany; for Spain, no model beat it.
+Models trained only on past prices could not anticipate the regime shift of the test
+month, whose prices were driven by gas prices and weather.
 
 ## Power BI dashboard
 
@@ -147,25 +230,45 @@ day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
 
 ## Limitations and next steps
 
-- The backtest uses a single 30-day window. Shifting it by one day changed the best model for France, so a **rolling backtest** over many windows is the next step.
-- The models only use past prices. Adding **wind and solar forecasts, load forecasts and gas prices** (partly available from ENTSO-E) should improve accuracy most.
--MAPE is not used: electricity prices can be close to zero or negative, which makes percentage errors meaningless. MAE is main metric, with RMSE to penalise large errors.
-- The wide pivot lists the four zones explicitly; with many zones, the columns should be generated (e.g. `dbt_utils.pivot`).
+- **Single test periods.** The next-day model is evaluated on one period (Jul–Dec 2026)
+  and the 30-day backtest on one 30-day window. Shifting that window by one day changed
+  the best model for France, so a **rolling backtest** over many windows is the next step.
+- **No fuel prices.** Gas and CO₂ prices drive most of the 2026 level shift but are not
+  in the data. Adding them should improve both the 30-day and the next-day models.
+- **The next-day model is evaluated, not deployed.** A live forecast for the auction
+  would need a run timed around ENTSO-E's publication deadlines and handling for
+  forecasts that are not yet published.
+- **Public holidays** are not yet in `dim_date`; holidays currently count as weekdays.
+- **The daily STL anomaly detection** uses one standard deviation over the whole history.
+  A robust measure (MAD) or a rolling window would adapt better to changing volatility,
+  as the hourly rule already does.
+- **MAPE is not used:** electricity prices can be close to zero or negative, which makes
+  percentage errors meaningless. MAE is the main metric, with RMSE to penalise large errors.
+- The wide pivot lists the four zones explicitly; with many zones, the columns should be
+  generated (e.g. `dbt_utils.pivot`).
+- The Azure deployment runs on trial credit and will be paused in January 2027; the
+  Docker setup still runs the full pipeline locally.
 
-## Repository structure
-
+## Repository Structure
 ```
+
 analytics/
-  ingestion/      ENTSO-E fetch + idempotent load
-  forecasting/    shared models (models.py) + 30-day forecasts for all countries into price_forecasts
+  ingestion/      ENTSO-E fetch (prices, load, wind/solar) + generic idempotent loader
+  forecasting/    30-day models (models.py, forecast_prices.py) + next-day model (next_day_model.py)
   seasonality/    STL decomposition
-  anomalies/      anomaly detection
+  anomalies/      daily anomaly detection on STL residuals
   volatility/     volatility statistics
-  evaluation/     backtest of all models vs. baseline
+  evaluation/     backtest of the 30-day models vs. baseline
   prefect/        pipeline flow
-dbt/models/
-  sources/ staging/ dims/ facts/ intermediate/ marts/
+  db.py           database connection (local or Azure via ENV_FILE)
+dbt/
+  models/         sources/ staging/ dims/ facts/ intermediate/ marts/
+  tests/          singular data-quality tests (imputation, anomaly rate)
 seeds/            bidding zone reference data
-docker/           dbt profile for Docker
+docker/           dbt profile for Docker / Azure
+powerbi/          Power BI report (energy_dashboard.pbix)
+docs/images/      screenshots
+.github/workflows/ daily pipeline run against Azure
 Dockerfile, docker-compose.yml
+
 ```
