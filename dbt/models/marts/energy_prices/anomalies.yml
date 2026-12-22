@@ -2,10 +2,24 @@ version: 2
 
 models:
   - name: anomalies
+    description: >
+      Hourly price anomalies per bidding zone. Each hour is compared with the same
+      hour of day on the previous 28 days (current hour excluded). is_anomaly is true
+      when the price deviates more than 3 standard deviations from that baseline.
+      Gap-filled hours are never flagged.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [timestamp_utc, bidding_zone]
     columns:
-     - name: date
-       tests:
-       - not_null
-     - name: hour_of_day
-       tests:
-       - not_null
+      - name: bidding_zone
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: bidding_zone
+      - name: z_score
+        tests: [not_null]
+      - name: is_anomaly
+        tests: [not_null]
