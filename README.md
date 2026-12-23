@@ -135,19 +135,27 @@ they warn if the anomaly rule flags more than 5% of hours. Because the pipeline 
 
 ## Key findings
 
-**Day-ahead fundamentals improve next-day price forecasts by 14–32%.**
+**Day-ahead fundamentals improve next-day price forecasts in 47 of 48 months.**
 Next-day hourly model per zone (gradient boosting, predicting the change from yesterday's
-price). Test period 1 Jul – 15 Dec 2026, MAE in €/MWh, lower is better:
+price), tested in a rolling backtest: for each month of 2026, the model is trained on all
+earlier data and evaluated on that month only. Average MAE over the 12 months, €/MWh:
 
 | Model | Belgium | Germany & Lux. | Spain | France |
 |---|---|---|---|---|
-| Naive: same hour yesterday | 37.26 | 41.75 | 29.23 | 36.88 |
-| Gradient boosting, prices only | 32.83 | 37.33 | 25.85 | 32.82 |
-| Gradient boosting + load/wind/solar forecasts | **27.57** | **25.46** | **20.07** | **28.12** |
-| Improvement from fundamentals | 16.0% | 31.8% | 22.4% | 14.3% |
+| Naive: same hour yesterday | 34.2 | 37.6 | 22.5 | 31.8 |
+| Gradient boosting, prices only | 30.1 | 33.0 | 20.4 | 29.3 |
+| Gradient boosting + load/wind/solar forecasts | **24.8** | **22.4** | **15.5** | **23.8** |
+| Months where fundamentals help | 12/12 | 12/12 | 11/12 | 12/12 |
 
-Germany benefits most, matching its high share of wind and solar; France least, where
-nuclear dominates. This is a single test period; a rolling backtest is the next step.
+The model is 25–40% more accurate than the naive baseline. Germany benefits most and most
+consistently (17–47% per month), matching its high share of wind and solar. In Belgium and
+France the gain is largest in winter, when wind drives the price, and smallest in summer,
+when the solar pattern repeats daily and is already visible in past prices.
+
+The only month without a gain is Spain, February 2026 (−2.7%), where a quarter of the days
+had gap-filled wind data. Finding it showed that the quality flag also has to cover the
+lagged inputs: hours whose inputs depend on filled values are now excluded from training
+and testing, which reduced the loss from −7.4% to −2.7%.
 
 **2026 prices shifted up at the same residual load.** In Germany, the average price per
 GW of residual load was 2.6–3.1 €/MWh in 2023–2025 and 4.6 in 2026 (about +50%), while
@@ -230,9 +238,8 @@ day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
 
 ## Limitations and next steps
 
-- **Single test periods.** The next-day model is evaluated on one period (Jul–Dec 2026)
-  and the 30-day backtest on one 30-day window. Shifting that window by one day changed
-  the best model for France, so a **rolling backtest** over many windows is the next step.
+-  **The 30-day backtest uses a single 30-day window.** Shifting it by one day changed the
+  best model for France; it should get the same monthly rolling backtest as the next-day model.
 - **No fuel prices.** Gas and CO₂ prices drive most of the 2026 level shift but are not
   in the data. Adding them should improve both the 30-day and the next-day models.
 - **The next-day model is evaluated, not deployed.** A live forecast for the auction
@@ -254,7 +261,7 @@ day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
 
 analytics/
   ingestion/      ENTSO-E fetch (prices, load, wind/solar) + generic idempotent loader
-  forecasting/    30-day models (models.py, forecast_prices.py) + next-day model (next_day_model.py)
+  forecasting/    30-day models (models.py, forecast_prices.py) + next-day model (next_day_model.py) and rolling backtest
   seasonality/    STL decomposition
   anomalies/      daily anomaly detection on STL residuals
   volatility/     volatility statistics

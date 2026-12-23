@@ -48,8 +48,9 @@ SELECT
     f24.wind_mw                             AS wind_lag_24h,
     f24.residual_load_mw                    AS residual_load_lag_24h,
 
-    -- quality flag: any input or the label was gap-filled
-    (p.is_imputed OR f.is_imputed)          AS has_imputed_values
+     -- quality flag: the label or ANY input (incl. the 24 h / 168 h lags) was gap-filled
+    (p.is_imputed OR f.is_imputed OR f24.is_imputed
+     OR p24.is_imputed OR p168.is_imputed) AS has_imputed_values
 
 FROM prices p
 JOIN fundamentals f

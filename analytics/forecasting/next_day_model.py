@@ -52,8 +52,21 @@ def load_features(engine):
     return df[~df["has_imputed_values"]]
 
 
+def predict(train,test,features):
+    """ Train on `train` and return price forecasts for `test`.
+
+    The model predicts the change from yesterday's price, so the forecast is
+    yesterday's price + predicted change. Shared by the evaluation in this file
+    and by the rolling backtest, so both always test the same model.
+    """
+    model = HistGradientBoostingRegressor(
+        loss ="absolute_error", max_iter= 300,learning_rate=0.05,random_state=42
+    )
+    model.fit(train[features], train["target_change"])
+    return test["price_lag_24h"] + model.predict(test[features])
+
 def evaluate_zone(zone_df):
-    """Time-based split: the model never sees any hour from the test period."""
+    """ Time-based split: the model never sees any hour from the test period """
     train = zone_df[zone_df["date_local"] < TEST_START]
     test = zone_df[zone_df["date_local"] >= TEST_START]
     y_test = test["price_eur_mwh"]
@@ -62,14 +75,8 @@ def evaluate_zone(zone_df):
         "naive_168h": mean_absolute_error(y_test, test["price_lag_168h"]),
         "naive_24h": mean_absolute_error(y_test, test["price_lag_24h"]),
     }
-    for name, features in MODELS.items():
-        model = HistGradientBoostingRegressor(
-            loss="absolute_error", max_iter=300, learning_rate=0.05, random_state=42
-        )
-        model.fit(train[features], train["target_change"])
-        # price forecast = yesterday's price + predicted change
-        prediction = test["price_lag_24h"] + model.predict(test[features])
-        mae[name] = mean_absolute_error(y_test, prediction)
+    for name,features in MODELS.items():
+        mae[name] = mean_absolute_error(y_test,predict(train,test,features))
     return mae, len(train), len(test)
 
 
