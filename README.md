@@ -16,7 +16,7 @@ with **Prefect**, runs **daily in Azure via GitHub Actions**, and feeds a
 |---|---|
 | Ingestion | Python, ENTSO-E API (`entsoe-py`), pandas |
 | Warehouse | PostgreSQL (Docker locally, Azure Database for PostgreSQL in the cloud) |
-| Transformation & tests | dbt (with `dbt_utils`) |
+| Transformation & tests | dbt (with `dbt_utils`), pytest |
 | Orchestration | Prefect 3 |
 | Scheduling / CI | GitHub Actions (daily run against Azure) |
 | Analytics & ML | scikit-learn (gradient boosting), Prophet, ARIMA, Holt-Winters, STL (`statsmodels`) |
@@ -68,6 +68,7 @@ docker compose up pipeline
 - The first run on an empty database automatically loads the full history since 2023 (~20 minutes).
 - Prefect UI: http://localhost:4200
 - PostgreSQL: `localhost:5433` (credentials from `.env`)
+- Run the unit tests (no database or API key needed): `pytest`
 
 ### Running against Azure
 
@@ -113,6 +114,7 @@ they warn if the anomaly rule flags more than 5% of hours. Because the pipeline 
 - **Incremental with a high-watermark.** Each zone and dataset reloads from 7 days before its last loaded hour (picking up late corrections). A missed run or a longer break catches up automatically instead of leaving a gap. A full reload runs automatically on an empty database, or manually with `--full`.
 - **Monthly chunks.** Large requests silently lost one hour per year at internal boundaries of the API client. Monthly chunks fixed it, verified by a NULL-count check before and after.
 - **Retry with backoff.** The ENTSO-E API occasionally returns server errors (e.g. 599 when overloaded). Failed requests are retried with increasing waits, and only the error type is logged, so the API token never appears in logs.
+- **Unit tests for the ingestion logic.** pytest covers resampling, time zones (including the autumn clock change), the table templates, retry and backoff, and that the API key never appears in the logs. The API and the database are replaced by fakes, so the tests run in under a second, and GitHub Actions runs them on every pull request. dbt tests check the data; pytest checks the code.
 
 ### Data quality
 - **Validated data.** Loaded prices were cross-checked against independent sources (SMARD / Energy-Charts).
