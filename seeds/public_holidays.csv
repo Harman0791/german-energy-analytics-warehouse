@@ -1,0 +1,205 @@
+date,bidding_zone,holiday_name
+2023-01-01,DE_LU,New Year's Day
+2023-04-07,DE_LU,Good Friday
+2023-04-10,DE_LU,Easter Monday
+2023-05-01,DE_LU,Labor Day
+2023-05-18,DE_LU,Ascension Day
+2023-05-29,DE_LU,Pentecost Monday
+2023-10-03,DE_LU,German Unity Day
+2023-12-25,DE_LU,Christmas Day
+2023-12-26,DE_LU,Second Day of Christmas
+2024-01-01,DE_LU,New Year's Day
+2024-03-29,DE_LU,Good Friday
+2024-04-01,DE_LU,Easter Monday
+2024-05-01,DE_LU,Labor Day
+2024-05-09,DE_LU,Ascension Day
+2024-05-20,DE_LU,Pentecost Monday
+2024-10-03,DE_LU,German Unity Day
+2024-12-25,DE_LU,Christmas Day
+2024-12-26,DE_LU,Second Day of Christmas
+2025-01-01,DE_LU,New Year's Day
+2025-04-18,DE_LU,Good Friday
+2025-04-21,DE_LU,Easter Monday
+2025-05-01,DE_LU,Labor Day
+2025-05-29,DE_LU,Ascension Day
+2025-06-09,DE_LU,Pentecost Monday
+2025-10-03,DE_LU,German Unity Day
+2025-12-25,DE_LU,Christmas Day
+2025-12-26,DE_LU,Second Day of Christmas
+2026-01-01,DE_LU,New Year's Day
+2026-04-03,DE_LU,Good Friday
+2026-04-06,DE_LU,Easter Monday
+2026-05-01,DE_LU,Labor Day
+2026-05-14,DE_LU,Ascension Day
+2026-05-25,DE_LU,Pentecost Monday
+2026-10-03,DE_LU,German Unity Day
+2026-12-25,DE_LU,Christmas Day
+2026-12-26,DE_LU,Second Day of Christmas
+2027-01-01,DE_LU,New Year's Day
+2027-03-26,DE_LU,Good Friday
+2027-03-29,DE_LU,Easter Monday
+2027-05-01,DE_LU,Labor Day
+2027-05-06,DE_LU,Ascension Day
+2027-05-17,DE_LU,Pentecost Monday
+2027-10-03,DE_LU,German Unity Day
+2027-12-25,DE_LU,Christmas Day
+2027-12-26,DE_LU,Second Day of Christmas
+2023-01-01,FR,New Year's Day
+2023-04-10,FR,Easter Monday
+2023-05-01,FR,Labor Day
+2023-05-08,FR,Victory Day
+2023-05-18,FR,Ascension Day
+2023-05-29,FR,Pentecost Monday
+2023-07-14,FR,National Day
+2023-08-15,FR,Assumption Day
+2023-11-01,FR,All Saints' Day
+2023-11-11,FR,Armistice Day
+2023-12-25,FR,Christmas Day
+2024-01-01,FR,New Year's Day
+2024-04-01,FR,Easter Monday
+2024-05-01,FR,Labor Day
+2024-05-08,FR,Victory Day
+2024-05-09,FR,Ascension Day
+2024-05-20,FR,Pentecost Monday
+2024-07-14,FR,National Day
+2024-08-15,FR,Assumption Day
+2024-11-01,FR,All Saints' Day
+2024-11-11,FR,Armistice Day
+2024-12-25,FR,Christmas Day
+2025-01-01,FR,New Year's Day
+2025-04-21,FR,Easter Monday
+2025-05-01,FR,Labor Day
+2025-05-08,FR,Victory Day
+2025-05-29,FR,Ascension Day
+2025-06-09,FR,Pentecost Monday
+2025-07-14,FR,National Day
+2025-08-15,FR,Assumption Day
+2025-11-01,FR,All Saints' Day
+2025-11-11,FR,Armistice Day
+2025-12-25,FR,Christmas Day
+2026-01-01,FR,New Year's Day
+2026-04-06,FR,Easter Monday
+2026-05-01,FR,Labor Day
+2026-05-08,FR,Victory Day
+2026-05-14,FR,Ascension Day
+2026-05-25,FR,Pentecost Monday
+2026-07-14,FR,National Day
+2026-08-15,FR,Assumption Day
+2026-11-01,FR,All Saints' Day
+2026-11-11,FR,Armistice Day
+2026-12-25,FR,Christmas Day
+2027-01-01,FR,New Year's Day
+2027-03-29,FR,Easter Monday
+2027-05-01,FR,Labor Day
+2027-05-06,FR,Ascension Day
+2027-05-08,FR,Victory Day
+2027-05-17,FR,Pentecost Monday
+2027-07-14,FR,National Day
+2027-08-15,FR,Assumption Day
+2027-11-01,FR,All Saints' Day
+2027-11-11,FR,Armistice Day
+2027-12-25,FR,Christmas Day
+2023-01-06,ES,Epiphany
+2023-04-07,ES,Good Friday
+2023-05-01,ES,Labor Day
+2023-08-15,ES,Assumption Day
+2023-10-12,ES,National Day
+2023-11-01,ES,All Saints' Day
+2023-12-06,ES,Constitution Day
+2023-12-08,ES,Immaculate Conception
+2023-12-25,ES,Christmas Day
+2024-01-01,ES,New Year's Day
+2024-01-06,ES,Epiphany
+2024-03-29,ES,Good Friday
+2024-05-01,ES,Labor Day
+2024-08-15,ES,Assumption Day
+2024-10-12,ES,National Day
+2024-11-01,ES,All Saints' Day
+2024-12-06,ES,Constitution Day
+2024-12-25,ES,Christmas Day
+2025-01-01,ES,New Year's Day
+2025-01-06,ES,Epiphany
+2025-04-18,ES,Good Friday
+2025-05-01,ES,Labor Day
+2025-08-15,ES,Assumption Day
+2025-11-01,ES,All Saints' Day
+2025-12-06,ES,Constitution Day
+2025-12-08,ES,Immaculate Conception
+2025-12-25,ES,Christmas Day
+2026-01-01,ES,New Year's Day
+2026-01-06,ES,Epiphany
+2026-04-03,ES,Good Friday
+2026-05-01,ES,Labor Day
+2026-08-15,ES,Assumption Day
+2026-10-12,ES,National Day
+2026-12-08,ES,Immaculate Conception
+2026-12-25,ES,Christmas Day
+2027-01-01,ES,New Year's Day
+2027-01-06,ES,Epiphany
+2027-03-26,ES,Good Friday
+2027-05-01,ES,Labor Day
+2027-10-12,ES,National Day
+2027-11-01,ES,All Saints' Day
+2027-12-06,ES,Constitution Day
+2027-12-08,ES,Immaculate Conception
+2027-12-25,ES,Christmas Day
+2023-01-01,BE,New Year's Day
+2023-04-09,BE,Easter Sunday
+2023-04-10,BE,Easter Monday
+2023-05-01,BE,Labor Day
+2023-05-18,BE,Ascension Day
+2023-05-28,BE,Pentecost
+2023-05-29,BE,Pentecost Monday
+2023-07-21,BE,National Day
+2023-08-15,BE,Assumption Day
+2023-11-01,BE,All Saints' Day
+2023-11-11,BE,Armistice Day
+2023-12-25,BE,Christmas Day
+2024-01-01,BE,New Year's Day
+2024-03-31,BE,Easter Sunday
+2024-04-01,BE,Easter Monday
+2024-05-01,BE,Labor Day
+2024-05-09,BE,Ascension Day
+2024-05-19,BE,Pentecost
+2024-05-20,BE,Pentecost Monday
+2024-07-21,BE,National Day
+2024-08-15,BE,Assumption Day
+2024-11-01,BE,All Saints' Day
+2024-11-11,BE,Armistice Day
+2024-12-25,BE,Christmas Day
+2025-01-01,BE,New Year's Day
+2025-04-20,BE,Easter Sunday
+2025-04-21,BE,Easter Monday
+2025-05-01,BE,Labor Day
+2025-05-29,BE,Ascension Day
+2025-06-08,BE,Pentecost
+2025-06-09,BE,Pentecost Monday
+2025-07-21,BE,National Day
+2025-08-15,BE,Assumption Day
+2025-11-01,BE,All Saints' Day
+2025-11-11,BE,Armistice Day
+2025-12-25,BE,Christmas Day
+2026-01-01,BE,New Year's Day
+2026-04-05,BE,Easter Sunday
+2026-04-06,BE,Easter Monday
+2026-05-01,BE,Labor Day
+2026-05-14,BE,Ascension Day
+2026-05-24,BE,Pentecost
+2026-05-25,BE,Pentecost Monday
+2026-07-21,BE,National Day
+2026-08-15,BE,Assumption Day
+2026-11-01,BE,All Saints' Day
+2026-11-11,BE,Armistice Day
+2026-12-25,BE,Christmas Day
+2027-01-01,BE,New Year's Day
+2027-03-28,BE,Easter Sunday
+2027-03-29,BE,Easter Monday
+2027-05-01,BE,Labor Day
+2027-05-06,BE,Ascension Day
+2027-05-16,BE,Pentecost
+2027-05-17,BE,Pentecost Monday
+2027-07-21,BE,National Day
+2027-08-15,BE,Assumption Day
+2027-11-01,BE,All Saints' Day
+2027-11-11,BE,Armistice Day
+2027-12-25,BE,Christmas Day

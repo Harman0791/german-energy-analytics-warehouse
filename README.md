@@ -122,7 +122,7 @@ they warn if the anomaly rule flags more than 5% of hours. Because the pipeline 
 - **Thresholds based on measurement.** Imputation tests warn on any filled hour and fail only clearly above the measured baseline (fundamentals: 703 filled hours, about 0.5%, mostly Spain at 1.9%), so a broken load stops the pipeline but normal source gaps don't.
 - **Documented source assumptions.** Germany uses the DE-LU zone, the same as the prices. Spain has no offshore wind (treated as 0); France reports offshore wind only from August 2023 (earlier hours treated as 0).
 - **An anomaly rule that means something.** The first rule (20 €/MWh away from a 24-hour average) flagged about 50% of all hours, because that average contains the normal daily cycle. The current rule compares each hour with the same hour on the previous 28 days, in standard deviations, and flags about 2–3%. A test warns if the share ever exceeds 5%.
-- **One calendar.** Weekday, weekend and year come from `dim_date`, so marts don't each redefine them.
+- **One calendar.** Weekday, weekend and year come from `dim_date`; national public holidays come from a versioned seed and are combined per zone in `int_calendar_by_zone`. Marts and models reuse it instead of redefining "non-working day". Regional holidays (e.g. German state holidays) are deliberately left out, because one bidding zone covers the whole country.
 
 ### Forecasting
 - **One model definition for evaluation and forecasting.** All 30-day models live in `analytics/forecasting/models.py`, so the backtest evaluates exactly the code that produces the forecasts. Forecasts for all countries are written to one long-format table, `price_forecasts`.
@@ -145,8 +145,8 @@ earlier data and evaluated on that month only. Average MAE over the 12 months, �
 | Model | Belgium | Germany & Lux. | Spain | France |
 |---|---|---|---|---|
 | Naive: same hour yesterday | 34.2 | 37.6 | 22.5 | 31.8 |
-| Gradient boosting, prices only | 30.1 | 33.0 | 20.4 | 29.3 |
-| Gradient boosting + load/wind/solar forecasts | **24.8** | **22.4** | **15.5** | **23.8** |
+| Gradient boosting, prices only | 29.8 | 32.8 | 20.1 | 29.1 |
+| Gradient boosting + load/wind/solar forecasts | **24.9** | **22.4** | **15.4** | **23.7** |
 | Months where fundamentals help | 12/12 | 12/12 | 11/12 | 12/12 |
 
 The model is 25–40% more accurate than the naive baseline. Germany benefits most and most
@@ -158,6 +158,10 @@ The only month without a gain is Spain, February 2026 (−2.7%), where a quarter
 had gap-filled wind data. Finding it showed that the quality flag also has to cover the
 lagged inputs: hours whose inputs depend on filled values are now excluded from training
 and testing, which reduced the loss from −7.4% to −2.7%.
+
+Adding national public holidays as calendar features improved the prices-only model slightly
+(−0.2 to −0.3 €/MWh) but barely changed the model with fundamentals: the day-ahead load
+forecast already reflects holidays.
 
 **2026 prices shifted up at the same residual load.** In Germany, the average price per
 GW of residual load was 2.6–3.1 €/MWh in 2023–2025 and 4.6 in 2026 (about +50%), while
@@ -173,6 +177,8 @@ day-over-day changes solved it.
 | Belgium | 88.58 | 67.49 | 23.8% |
 | Spain | 70.97 | 51.02 | 28.1% |
 | France | 66.06 | 48.56 | 26.5% |
+| `public_holidays` | date × bidding_zone | dbt seed: national public holidays 2023–2027, generated with the `holidays` package |
+| `int_calendar_by_zone` | date × bidding_zone | Weekend flag + public holidays → `is_non_working_day`, used by the marts and the next-day model |
 
 Spain has the largest discount: lower weekend demand meets an unchanged solar surplus.
 
@@ -247,7 +253,6 @@ day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
 - **The next-day model is evaluated, not deployed.** A live forecast for the auction
   would need a run timed around ENTSO-E's publication deadlines and handling for
   forecasts that are not yet published.
-- **Public holidays** are not yet in `dim_date`; holidays currently count as weekdays.
 - **The daily STL anomaly detection** uses one standard deviation over the whole history.
   A robust measure (MAD) or a rolling window would adapt better to changing volatility,
   as the hourly rule already does.
@@ -277,6 +282,7 @@ seeds/            bidding zone reference data
 docker/           dbt profile for Docker / Azure
 powerbi/          Power BI report (energy_dashboard.pbix)
 docs/images/      screenshots
+scripts/          one-off generators (public holidays seed)
 .github/workflows/ daily pipeline run against Azure
 Dockerfile, docker-compose.yml
 
