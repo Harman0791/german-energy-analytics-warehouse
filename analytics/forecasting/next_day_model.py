@@ -23,7 +23,8 @@ from analytics.db import get_engine
 TEST_START = "2026-07-01"   # train on earlier days, test from this local date on
 TABLE = "next_day_model_evaluation"
 
-PRICE_FEATURES = ["price_change_week", "hour_local", "weekday"]
+PRICE_FEATURES = ["price_change_week", "hour_local", "weekday",
+                  "is_non_working_day", "prev_day_non_working"]
 FUNDAMENTAL_FEATURES = ["load_change", "solar_change", "wind_change", "residual_load_change"]
 
 MODELS = {

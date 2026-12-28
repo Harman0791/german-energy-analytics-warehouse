@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: int_calendar_by_zone
+    description: >
+      One row per date and bidding zone: weekend flag from dim_date, national public
+      holidays from the public_holidays seed, and is_non_working_day (weekend or holiday).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [date, bidding_zone]
+    columns:
+      - name: is_public_holiday
+        tests: [not_null]
+      - name: is_non_working_day
+        tests: [not_null]
