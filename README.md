@@ -72,11 +72,22 @@ docker compose up pipeline
 
 ### Running against Azure
 
-The same pipeline runs against an Azure Database for PostgreSQL by switching the
-environment file: `ENV_FILE=.env.azure` (see `.env.example`). In production,
-GitHub Actions runs it daily: it opens a temporary firewall rule for the runner,
-runs the Prefect flow, and removes the rule again, even if the run fails.
-Credentials come from GitHub secrets, never from the repository.
+The same code runs locally, in Docker, or against Azure Database for PostgreSQL; only the
+settings change:
+
+- `ENV_FILE` selects the settings file (`.env` for local, `.env.azure` for Azure). The
+  Prefect flow loads it, so every step, including dbt, uses the same settings.
+- `POSTGRES_SSLMODE=require` for Azure (encrypted connections), `prefer` locally.
+
+A GitHub Actions workflow (`.github/workflows/daily-pipeline.yml`) runs the pipeline daily:
+
+1. Log in to Azure with a service principal scoped to the project's resource group only
+2. Add a firewall rule for the runner's current IP
+3. Run the Prefect flow (incremental load, dbt build, analytics)
+4. Remove the firewall rule again, even if the pipeline failed
+
+Credentials live in GitHub Secrets, non-secret settings in GitHub Variables; nothing
+secret is stored in the repository.
 
 ## Data model
 
@@ -96,7 +107,7 @@ Credentials come from GitHub secrets, never from the repository.
 | `anomalies` | timestamp_utc × bidding_zone | Hourly price anomalies (same-hour rolling baseline, z-score) |
 | `weekday_weekend_prices` | year × bidding_zone | Weekday vs weekend prices, using `dim_date` |
 
-**101 dbt tests** run on every pipeline run: unique keys, not-null checks, a price range
+**106 dbt tests** run on every pipeline run: unique keys, not-null checks, a price range
 check (−600 to 5,000 €/MWh), non-negative MW values, allowed bidding zones and sources,
 and relationship tests between facts and dimensions. Singular tests watch data quality
 over time: they warn on any gap-filled hour and fail above a measured baseline, and
@@ -129,11 +140,14 @@ they warn if the anomaly rule flags more than 5% of hours. Because the pipeline 
 - **Model choice is data-driven.** Each country is forecast with the model that had the lowest MAE in the latest backtest. The seasonal-naive baseline is part of every comparison, so a model is only used when it actually beats it.
 - **No leakage in the next-day model.** Load and wind/solar forecasts are only published day-ahead, so they are used in a separate next-day model, never in the 30-day forecast. Every input is known before the auction closes: day-ahead forecasts (never actual values) and price lags from past auctions, joined on exact timestamps. Train/test split by date, never random.
 - **Predict changes, not levels.** The first next-day model was worse than "same price as yesterday": the price per GW of residual load rose by about 50% in 2026, and a tree model trained on 2023–2025 levels can't follow such a shift. Predicting the change from yesterday's price fixed it.
+- **MAE instead of MAPE.** Electricity prices can be close to zero or negative, which makes percentage errors meaningless. MAE is the main metric everywhere; the 30-day backtest also reports RMSE, which penalises large errors more.
 
 ### Environments and cloud
 - **One codebase, two environments.** `ENV_FILE` selects the local or the Azure database; dbt uses separate targets for both. Secrets stay in untracked `.env` files and GitHub secrets.
 - **Minimal firewall exposure.** The Azure server only accepts known IPs. The daily GitHub Actions run adds a rule for its own runner and removes it at the end, even if the run fails.
 - **Reproducible environment.** Python version, all packages and the Prefect server image are pinned. Containerising the project exposed several hidden local assumptions (an unpinned driver change, a manually loaded seed, tables assumed to exist), which are now fixed.
+- **Least-privilege cloud access.** The CI login is a service principal that can only manage the project's own resource group, not the whole Azure subscription.
+- **Pinned transitive dependency.** Prefect starts a temporary server inside CI runs, which broke with a newer FastAPI version that was never pinned directly. `fastapi` is now pinned to a version verified to work with the pinned Prefect version.
 
 ## Key findings
 
@@ -234,7 +248,7 @@ the data. This is why the next-day model predicts changes instead of levels.
 ![Fundamentals page](docs/images/powerbi_fundamentals.png)
 
 **3. Next-day model:** MAE per model and country, and the improvement from adding
-day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
+day-ahead load/wind/solar forecasts (about 14–32%, largest in Germany).
 
 ![Next-day model page](docs/images/powerbi_next_day.png)
 
@@ -246,22 +260,26 @@ day-ahead load/wind/solar forecasts (about 15–32%, largest in Germany).
 
 ## Limitations and next steps
 
--  **The 30-day backtest uses a single 30-day window.** Shifting it by one day changed the
+- **The 30-day backtest uses a single 30-day window.** Shifting it by one day changed the
   best model for France; it should get the same monthly rolling backtest as the next-day model.
 - **No fuel prices.** Gas and CO₂ prices drive most of the 2026 level shift but are not
   in the data. Adding them should improve both the 30-day and the next-day models.
+- **Each zone is modelled on its own.** European day-ahead markets are coupled: prices
+  depend on neighbours' wind, solar and interconnector capacity. Using neighbouring zones'
+  fundamentals as inputs is a natural next step.
 - **The next-day model is evaluated, not deployed.** A live forecast for the auction
   would need a run timed around ENTSO-E's publication deadlines and handling for
   forecasts that are not yet published.
+- **Gap filling is a rough substitute for weather.** Filling wind/solar gaps with the same
+  hour 1–3 weeks earlier keeps the grid complete, but says little about the actual weather;
+  hours that depend on filled values are therefore excluded from model training and testing.
 - **The daily STL anomaly detection** uses one standard deviation over the whole history.
   A robust measure (MAD) or a rolling window would adapt better to changing volatility,
   as the hourly rule already does.
-- **MAPE is not used:** electricity prices can be close to zero or negative, which makes
-  percentage errors meaningless. MAE is the main metric, with RMSE to penalise large errors.
 - The wide pivot lists the four zones explicitly; with many zones, the columns should be
   generated (e.g. `dbt_utils.pivot`).
-- The Azure deployment runs on trial credit and will be paused in January 2027; the
-  Docker setup still runs the full pipeline locally.
+- The Azure deployment runs on free trial credit, so the daily cloud run is switched off
+  outside demo periods; the Docker setup runs the full pipeline locally at any time.
 
 ## Repository Structure
 ```
